@@ -1,21 +1,51 @@
 # File Organizer
 
-A dependency-free Python command-line tool that automatically sorts files from a selected directory into organized subfolders based on their file types. 
+A dependency-free Python app that sorts files into category folders. It includes
+a desktop interface for choosing a folder and reviewing the proposed moves.
+Only files directly inside the selected folder are organized; nested folders
+are left alone.
 
-## 🚀 About the Project
+## Desktop app
 
-Managing messy directories like `Downloads` can be tedious. This script scans the specified folder and neatly categorizes files without requiring any external third-party libraries. 
+The desktop app opens automatically whenever you run the script:
 
-*Note: The script operates strictly on the top-level files of the selected directory; it does not recurse into nested subdirectories.*
+```powershell
+python file_organizer.py
+```
 
-## 📂 Features
+Click **Browse...** to choose any folder on your PC. Review the files and
+planned destination folders in the list. Click **Preview** to refresh the list
+without changing files; click **Organize Files** and confirm when you are ready
+to move them.
 
-*   **Dry-Run by Default:** Automatically previews all planned moves without altering any files unless explicitly told to apply them.
-*   **Automatic Categorization:** Groups files into standard folders such as `Images`, `Documents`, `Audio`, and `Code`.
-*   **Safe Handling:** Handles unknown extensions into `Other` and files without an extension into `No Extension`. Designed never to intentionally overwrite existing files.
+To open the desktop app with a folder already selected:
 
-## 💻 Usage
+```powershell
+python file_organizer.py "C:\Users\you\Downloads"
+```
 
-1. **Preview the changes** (safely view what will be moved without making actual changes):
-   ```powershell
-   python file_organizer.py "C:\Users\you\Downloads"
+## Command line
+
+If you prefer, add `--cli` to use the command line instead of opening the
+desktop app. This previews file moves without changing anything:
+
+```powershell
+python file_organizer.py --cli "C:\Users\you\Downloads"
+```
+
+Apply the moves directly:
+
+```powershell
+python file_organizer.py --cli "C:\Users\you\Downloads" --apply
+```
+
+Known formats are sorted into categories such as `Images`, `Documents`,
+`Audio`, and `Code`. Unknown extensions go into `Other`; files without an
+extension go into `No Extension`. Conflicting names receive a numbered suffix
+instead of overwriting existing files.
+
+## Tests
+
+```powershell
+python -m unittest -v
+```

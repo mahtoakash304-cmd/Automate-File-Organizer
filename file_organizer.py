@@ -96,9 +96,135 @@ def organize(directory: Path) -> tuple[int, int]:
     return len(moves) - failures, failures
 
 
+def run_gui(directory: Path | None = None) -> None:
+    """Open a desktop window to choose a folder, preview it, and organize its files."""
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+
+    root = tk.Tk()
+    root.title("File Organizer")
+    root.geometry("860x520")
+    root.minsize(640, 360)
+
+    selected_directory = tk.StringVar(value=str((directory or Path.cwd()).expanduser()))
+    status = tk.StringVar(value="Choose a folder to preview the files inside it.")
+    planned_moves: list[PlannedMove] = []
+
+    container = ttk.Frame(root, padding=16)
+    container.pack(fill="both", expand=True)
+    ttk.Label(container, text="File Organizer", font=("Segoe UI", 18, "bold")).pack(anchor="w")
+    ttk.Label(
+        container,
+        text="Select a folder, review the proposed moves, then click Organize Files.",
+    ).pack(anchor="w", pady=(2, 12))
+
+    folder_row = ttk.Frame(container)
+    folder_row.pack(fill="x", pady=(0, 12))
+    folder_entry = ttk.Entry(folder_row, textvariable=selected_directory)
+    folder_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+
+    columns = ("file", "category", "destination")
+    file_list = ttk.Treeview(container, columns=columns, show="headings", selectmode="browse")
+    file_list.heading("file", text="File")
+    file_list.heading("category", text="Category")
+    file_list.heading("destination", text="New name")
+    file_list.column("file", width=360, anchor="w")
+    file_list.column("category", width=150, anchor="w")
+    file_list.column("destination", width=260, anchor="w")
+    scroll_bar = ttk.Scrollbar(container, orient="vertical", command=file_list.yview)
+    file_list.configure(yscrollcommand=scroll_bar.set)
+    file_list.pack(side="left", fill="both", expand=True)
+    scroll_bar.pack(side="left", fill="y")
+
+    ttk.Label(container, textvariable=status).pack(anchor="w", pady=(10, 0))
+
+    def refresh_preview() -> None:
+        nonlocal planned_moves
+        try:
+            planned_moves = plan_organization(Path(selected_directory.get()))
+        except (OSError, ValueError) as error:
+            planned_moves = []
+            file_list.delete(*file_list.get_children())
+            status.set(f"Could not preview folder: {error}")
+            messagebox.showerror("Could not preview folder", str(error), parent=root)
+            return
+
+        file_list.delete(*file_list.get_children())
+        for move in planned_moves:
+            file_list.insert(
+                "",
+                "end",
+                values=(move.source.name, move.destination.parent.name, move.destination.name),
+            )
+        if planned_moves:
+            status.set(f"{len(planned_moves)} file(s) ready to organize. No files have been moved.")
+        else:
+            status.set("No files to organize in this folder.")
+
+    def choose_folder() -> None:
+        chosen = filedialog.askdirectory(
+            title="Choose a folder to organize",
+            initialdir=selected_directory.get(),
+            parent=root,
+        )
+        if chosen:
+            selected_directory.set(chosen)
+            refresh_preview()
+
+    def apply_organization() -> None:
+        if not planned_moves:
+            return
+        confirmed = messagebox.askyesno(
+            "Organize files?",
+            f"Move {len(planned_moves)} file(s) into category folders inside:\n"
+            f"{selected_directory.get()}",
+            parent=root,
+        )
+        if not confirmed:
+            return
+
+        moved = 0
+        errors: list[str] = []
+        for move in planned_moves:
+            try:
+                move.destination.parent.mkdir(exist_ok=True)
+                shutil.move(str(move.source), str(move.destination))
+            except OSError as error:
+                errors.append(f"{move.source.name}: {error}")
+            else:
+                moved += 1
+
+        refresh_preview()
+        if errors:
+            details = "\n".join(errors[:10])
+            if len(errors) > 10:
+                details += f"\n…and {len(errors) - 10} more."
+            messagebox.showwarning(
+                "Some files could not be moved",
+                f"{moved} moved; {len(errors)} failed.\n\n{details}",
+                parent=root,
+            )
+        else:
+            messagebox.showinfo("Organization complete", f"Moved {moved} file(s).", parent=root)
+
+    ttk.Button(folder_row, text="Browse...", command=choose_folder).pack(side="left", padx=(0, 8))
+    ttk.Button(folder_row, text="Preview", command=refresh_preview).pack(side="left", padx=(0, 8))
+    organize_button = ttk.Button(
+        folder_row,
+        text="Organize Files",
+        command=apply_organization,
+        style="Accent.TButton",
+    )
+    organize_button.pack(side="left")
+    folder_entry.bind("<Return>", lambda _event: refresh_preview())
+    refresh_preview()
+    root.mainloop()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    command_line = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(
-        description="Sort files in a directory into folders by file type."
+        description="Preview and organize files in a desktop window."
     )
     parser.add_argument(
         "directory",
@@ -110,9 +236,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--apply",
         action="store_true",
-        help="perform the moves (without this flag, only preview them)",
+        help="move files immediately in command-line mode",
     )
-    args = parser.parse_args(argv)
+    parser.add_argument(
+        "--gui",
+        action="store_true",
+        help="open the desktop interface (the default)",
+    )
+    parser.add_argument(
+        "--cli",
+        action="store_true",
+        help="use command-line mode instead of opening the desktop interface",
+    )
+    args = parser.parse_args(command_line)
+
+    if not args.cli or args.gui:
+        run_gui(args.directory)
+        return 0
 
     try:
         moves = plan_organization(args.directory)

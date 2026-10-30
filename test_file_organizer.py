@@ -54,12 +54,30 @@ class FileOrganizerTests(unittest.TestCase):
             self.assertEqual((images / "photo (1) (1).jpg").read_text(), "second")
             self.assertEqual((images / "photo (2).jpg").read_text(), "first")
 
-    def test_apply_flag_is_required_to_move_files(self) -> None:
+    def test_running_without_arguments_opens_desktop_interface(self) -> None:
+        from unittest.mock import patch
+
+        with patch("file_organizer.run_gui") as run_gui:
+            self.assertEqual(main([]), 0)
+
+        run_gui.assert_called_once_with(Path.cwd())
+
+    def test_running_with_folder_opens_desktop_interface(self) -> None:
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            folder = Path(temporary_directory)
+            with patch("file_organizer.run_gui") as run_gui:
+                self.assertEqual(main([str(folder)]), 0)
+
+        run_gui.assert_called_once_with(folder)
+
+    def test_cli_preview_does_not_move_files(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
             (root / "readme.md").write_text("content")
 
-            self.assertEqual(main([str(root)]), 0)
+            self.assertEqual(main(["--cli", str(root)]), 0)
 
             self.assertTrue((root / "readme.md").exists())
             self.assertFalse((root / "Documents").exists())
@@ -67,7 +85,15 @@ class FileOrganizerTests(unittest.TestCase):
     def test_invalid_directory_is_reported(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
-            self.assertEqual(main([str(root / "missing")]), 2)
+            self.assertEqual(main(["--cli", str(root / "missing")]), 2)
+
+    def test_gui_option_opens_desktop_interface(self) -> None:
+        from unittest.mock import patch
+
+        with patch("file_organizer.run_gui") as run_gui:
+            self.assertEqual(main(["--gui", "--cli"]), 0)
+
+        run_gui.assert_called_once_with(Path.cwd())
 
 
 if __name__ == "__main__":
