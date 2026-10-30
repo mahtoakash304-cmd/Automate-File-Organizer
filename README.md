@@ -7,7 +7,11 @@ are left alone.
 
 ## Desktop app
 
-The desktop app opens automatically whenever you run the script:
+On Windows, double-click `Run File Organizer.bat` to open the desktop app.
+The launcher keeps the terminal open if startup fails so you can read the
+error.
+
+You can also start the desktop app from PowerShell or the VS Code terminal:
 
 ```powershell
 python file_organizer.py
